@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: confirmed-creatine-strength
+expected_outcome: |
+  Confirmed: creatine plus resistance training gives more strength than training alone. States the size in plain terms.
