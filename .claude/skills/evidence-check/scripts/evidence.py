@@ -5,14 +5,14 @@ Sources: Europe PMC (includes PubMed), PubMed Central, ClinicalTrials.gov, OpenA
 Standard library only. Papers are cached in .evidence/cache so quotes can be verified.
 
   search -t creatine -t "memory|cognition" --type meta     find papers
-  read PMID [--list | --sections results,methods]          abstract or full-text sections
+  read PMID [PMID ...] [--list | --sections results]       abstract or full-text sections
   check PMID [PMID ...]                                    retractions, errata, comments
   trials --intervention creatine --condition memory        registered trials
   trial NCT01234567                                        registered outcomes of one trial
   verify RUN_DIR                                           check quotes and numbers
   table RUN_DIR                                            merged findings, compact
 """
-import argparse, datetime, html, json, os, re, sys, tempfile, time
+import argparse, datetime, html, json, os, queue, re, sys, tempfile, threading, time
 import urllib.error, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
@@ -196,7 +196,13 @@ def parse_sections(xml):
 
         def walk(e):
             tag = local(e.tag)
-            if tag in ("p", "title", "caption"):
+            has_table = any(local(x.tag) == "tr" for x in e.iter())
+            if tag in ("p", "title", "caption") and has_table:
+                chunks.append((e.text or "").strip())
+                for c in e:
+                    walk(c)
+                    chunks.append((c.tail or "").strip())
+            elif tag in ("p", "title", "caption"):
                 chunks.append(re.sub(r"\s+", " ", "".join(e.itertext())).strip())
             elif tag == "tr":
                 chunks.append(" | ".join(re.sub(r"\s+", " ", "".join(c.itertext())).strip() for c in e))
@@ -220,22 +226,39 @@ def full_text(p):
         return {}, "no free full text in PubMed Central"
     num = p["pmcid"].replace("PMC", "")
     problems = []
-    for url, params in ((EPMC + f'{p["pmcid"]}/fullTextXML', None),
-                        (NCBI + "efetch.fcgi", {"db": "pmc", "id": num, "retmode": "xml"})):
+    sources = ((EPMC + f'{p["pmcid"]}/fullTextXML', None),
+               (NCBI + "efetch.fcgi", {"db": "pmc", "id": num, "retmode": "xml"}))
+    # Ask both at once: either can hang, and the first good copy is enough.
+    # Daemon threads, so a hanging source doesn't delay exit.
+    answers = queue.Queue()
+
+    def ask(url, params):
         try:
-            sections = parse_sections(fetch(url, params, timeout=20, tries=1))
-            if sections:
-                p["sections"] = sections
-                save(p)
-                return sections, None
-            problems.append("publisher does not release the text")
-        except (SourceError, ET.ParseError) as e:
-            problems.append(str(e))
+            answers.put((parse_sections(fetch(url, params, 12, 1)), None))
+        except Exception as e:
+            answers.put(({}, str(e)))
+
+    for source in sources:
+        threading.Thread(target=ask, args=source, daemon=True).start()
+    for _ in sources:
+        sections, problem = answers.get()
+        if sections:
+            p["sections"] = sections
+            save(p)
+            return sections, None
+        problems.append(problem or "publisher does not release the text")
     return {}, "; ".join(problems)
 
 
 def cmd_read(a):
-    p = get_paper(a.pmid)
+    for i, pmid in enumerate(a.pmids):
+        if i:
+            print("\n" + "=" * 40)
+        read_one(pmid, a)
+
+
+def read_one(pmid, a):
+    p = get_paper(pmid)
     print(line(p))
     print(f'{p["journal"]} | https://doi.org/{p["doi"]}' if p["doi"] else p["journal"])
     if p["registry"]:
@@ -395,7 +418,7 @@ def main():
     s.add_argument("--type", choices=TYPES, default="any"); s.add_argument("-n", type=int, default=12)
     s.add_argument("--since", type=int); s.add_argument("--sort", choices=("relevance", "date", "cited"), default="relevance")
     s = sub.add_parser("read"); s.set_defaults(f=cmd_read)
-    s.add_argument("pmid"); s.add_argument("--list", action="store_true"); s.add_argument("--sections")
+    s.add_argument("pmids", nargs="+"); s.add_argument("--list", action="store_true"); s.add_argument("--sections")
     s.add_argument("--max-chars", type=int, default=9000)
     s = sub.add_parser("check"); s.set_defaults(f=cmd_check); s.add_argument("pmids", nargs="+")
     s = sub.add_parser("trials"); s.set_defaults(f=cmd_trials)

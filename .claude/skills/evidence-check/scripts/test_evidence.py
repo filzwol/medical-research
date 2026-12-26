@@ -55,6 +55,10 @@ class Parsing(unittest.TestCase):
         xml = "<article><body><sec><title>Results</title><p>Fine <i>x</i>.</p><table><tr><td>a</td><td>1.5</td></tr></table></sec></body></article>"
         self.assertEqual(ev.parse_sections(xml), {"Results": "Fine x.\na | 1.5"})
 
+    def test_table_inside_paragraph_keeps_cells_apart(self):
+        xml = "<article><body><sec><title>R</title><p>See <table><tr><td>0.028</td><td>0.41</td></tr></table> above.</p></sec></body></article>"
+        self.assertEqual(ev.parse_sections(xml), {"R": "See\n0.028 | 0.41\nabove."})
+
 
 if __name__ == "__main__":
     unittest.main()

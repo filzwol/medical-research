@@ -28,7 +28,7 @@ Start at **high** for randomised trials and **low** for observational studies. L
 - **Missing results:** silent registered trials, or only positive small studies
 - **Unread:** the deciding paper was available only as an abstract
 
-Raise it for a very large effect or a clear dose-response in good observational studies. Levels: high, moderate, low, very low.
+Raise observational evidence for a very large effect, a clear dose-response, or several large studies from different countries that agree and have narrow intervals. The last case matters most for feared harms: when studies of hundreds of thousands of people consistently find no link, certainty that there is no meaningful risk is high, and calling it "moderate" because nobody ran a trial would mislead the reader. Levels: high, moderate, low, very low.
 
 ## Two different questions about any result
 

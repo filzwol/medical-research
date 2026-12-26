@@ -5,6 +5,7 @@ Write as a well-read friend would explain it, not as a journal would. The reader
 - Use the language of the user's prompt, headings and verdicts included.
 - Say what a number means before or beside giving it: "a small improvement (SMD 0.29)". Explain or avoid terms like RCT, I², in vitro.
 - Say "in 8 trials", "in mice", "in cells in a dish", not "studies show".
+- Every number in the report must be in a verified finding or in text you opened in this run.
 - Never sound surer than the certainty allows, and don't bury a clear answer in caveats.
 
 ## Shape
